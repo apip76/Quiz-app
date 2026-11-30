@@ -230,6 +230,11 @@
 <div id="an-box" class="hidden space-y-5 fade">
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="so"></div>
 <div class="bg-white rounded-2xl border p-5"><h4 class="text-sm font-extrabold text-slate-800 mb-4">📊 Distribusi Nilai</h4><div id="sch" class="flex items-end gap-1 h-40"></div><div id="scl" class="flex gap-1 mt-1 text-[9px] text-slate-500 font-semibold"></div></div>
+<div class="grid md:grid-cols-3 gap-4">
+<div class="bg-white rounded-2xl border p-4"><h4 class="text-sm font-extrabold mb-3">📊 PG — Grafik Batang</h4><div id="chart-pg" class="min-h-36"></div><p class="text-[10px] text-slate-400 mt-2">Persentase benar per soal PG</p></div>
+<div class="bg-white rounded-2xl border p-4"><h4 class="text-sm font-extrabold mb-3">🍩 Benar-Salah — Donat</h4><div id="chart-bs" class="min-h-36 flex items-center justify-center"></div><p class="text-[10px] text-slate-400 mt-2 text-center">Total jawaban benar dan salah pada soal BS</p></div>
+<div class="bg-white rounded-2xl border p-4"><h4 class="text-sm font-extrabold mb-3">🥧 Anagram — Pie</h4><div id="chart-an" class="min-h-36 flex items-center justify-center"></div><p class="text-[10px] text-slate-400 mt-2 text-center">Total jawaban benar dan salah pada soal Anagram</p></div>
+</div>
 <div class="bg-white rounded-2xl border p-5"><h4 class="text-sm font-extrabold text-slate-800 mb-4">🎯 Analisis Kesulitan</h4><div id="da" class="grid sm:grid-cols-3 gap-3"></div></div>
 <div class="bg-white rounded-2xl border p-5"><h4 class="text-sm font-extrabold text-slate-800 mb-4">🔍 Analisis per Soal</h4><div id="qab" class="space-y-2 max-h-96 overflow-y-auto sb pr-1"></div></div>
 <div class="bg-white rounded-2xl border p-5"><h4 class="text-sm font-extrabold text-slate-800 mb-4">🏆 Peringkat</h4><div id="rkb" class="space-y-1 max-h-72 overflow-y-auto sb"></div></div>
@@ -635,6 +640,13 @@ function renderAn(quiz,results){
     const bins=Array(10).fill(0);scores.forEach(s=>{bins[Math.min(Math.floor(s/10),9)]++});const mxB=Math.max(...bins,1);const lbl=['0-10','11-20','21-30','31-40','41-50','51-60','61-70','71-80','81-90','91-100'];
     let ch='',lb='';bins.forEach((b,i)=>{const p=Math.round(b/mxB*100);const cl=i>=7?'bg-emerald-500':i>=5?'bg-amber-500':'bg-rose-500';ch+=`<div class="flex-1 flex flex-col items-center justify-end gap-0.5"><span class="text-[8px] font-bold text-slate-600">${b}</span><div class="cbar w-full ${cl} rounded-t" style="height:${Math.max(p,3)}%"></div></div>`;lb+=`<div class="flex-1 text-center">${lbl[i]}</div>`});
     EL('sch').innerHTML=ch;EL('scl').innerHTML=lb;
+    // Grafik per jenis soal: batang PG, donat BS, pie AN (SVG tanpa library tambahan)
+    const chartCounts={}; ['PG','BS','AN'].forEach(t=>chartCounts[t]={correct:0,wrong:0,items:[]});
+    qs.forEach((q,i)=>{if(!chartCounts[q.type])return;let ok=0,at=0;results.forEach(r=>{if(r.perQuestion&&r.perQuestion[i]!==undefined){at++;if(r.perQuestion[i])ok++}});chartCounts[q.type].correct+=ok;chartCounts[q.type].wrong+=Math.max(0,at-ok);chartCounts[q.type].items.push({n:i+1,rate:at?Math.round(ok/at*100):0,at});});
+    const pgItems=chartCounts.PG.items.filter(x=>x.at);const maxPg=Math.max(1,...pgItems.map(x=>x.rate));
+    EL('chart-pg').innerHTML=pgItems.length?`<div class="flex items-end gap-1 h-32 overflow-x-auto">${pgItems.map(x=>`<div title="Soal ${x.n}: ${x.rate}% benar (${x.at} respons)" class="flex flex-col justify-end items-center flex-1 min-w-[18px] h-full"><span class="text-[8px] font-bold">${x.rate}%</span><div class="w-full rounded-t bg-blue-500" style="height:${Math.max(3,x.rate/maxPg*85)}%"></div><span class="text-[8px] text-slate-500">${x.n}</span></div>`).join('')}</div>`:'<p class="text-xs text-slate-400">Tidak ada data PG.</p>';
+    function ringSVG(c,w,label){const total=c+w;if(!total)return '<p class="text-xs text-slate-400">Tidak ada data.</p>';const pct=c/total*100;return `<div class="flex flex-col items-center gap-2"><svg viewBox="0 0 120 120" width="130" height="130" role="img"><circle cx="60" cy="60" r="43" fill="none" stroke="#f87171" stroke-width="24"/><circle cx="60" cy="60" r="43" fill="none" stroke="#34d399" stroke-width="24" stroke-dasharray="${pct*2.7018} ${270.18-pct*2.7018}" transform="rotate(-90 60 60)"/><text x="60" y="56" text-anchor="middle" font-size="20" font-weight="bold" fill="currentColor">${Math.round(pct)}%</text><text x="60" y="73" text-anchor="middle" font-size="9" fill="currentColor">Benar</text></svg><div class="flex gap-3 text-[10px] font-semibold"><span class="text-emerald-600">● Benar ${c}</span><span class="text-rose-500">● Salah ${w}</span></div></div>`}
+    EL('chart-bs').innerHTML=ringSVG(chartCounts.BS.correct,chartCounts.BS.wrong,'BS');EL('chart-an').innerHTML=ringSVG(chartCounts.AN.correct,chartCounts.AN.wrong,'AN');
     const dfs=['mudah','sedang','sulit'],dIco={mudah:'🟢',sedang:'🟡',sulit:'🔴'},dCl={mudah:'emerald',sedang:'amber',sulit:'rose'};let dfH='';
     dfs.forEach(d=>{const dQs=qs.filter(q=>q.difficulty===d);let tc=0,ta=0;results.forEach(r=>{if(r.perQuestion){dQs.forEach(q=>{const oi=qs.indexOf(q);if(r.perQuestion[oi]!==undefined){ta++;if(r.perQuestion[oi])tc++}})}});const rate=ta?Math.round(tc/ta*100):'-';const c=dCl[d];
     dfH+=`<div class="bg-${c}-50 rounded-xl p-4 border border-${c}-200 text-center sc"><div class="text-2xl mb-1">${dIco[d]}</div><div class="text-lg font-black text-${c}-800">${dQs.length} soal</div><div class="text-[10px] font-bold text-${c}-600 uppercase">${d}</div><div class="text-[10px] text-${c}-700 mt-1">Benar: <strong>${rate}%</strong></div></div>`});
@@ -663,6 +675,60 @@ EL('btn-export').onclick=()=>{
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s3Head),'Analisis Soal');
     const s4Head=[['Rentang','Jumlah']];const bins=Array(10).fill(0);analResults.forEach(r=>{bins[Math.min(Math.floor((r.score||0)/10),9)]++});['0-10','11-20','21-30','31-40','41-50','51-60','61-70','71-80','81-90','91-100'].forEach((l,i)=>s4Head.push([l,bins[i]]));
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s4Head),'Distribusi Nilai');
+    // ANALISIS DETAIL BERBASIS KONSEP KAU: TK, DP, VALIDITAS, RELIABILITAS, REMEDIAL
+    const itemRows=[['No','Materi/Bab','Jenis','Kesulitan Setelan','Teks Soal','Jumlah Dijawab','Benar','Salah','TK (Proporsi)','Kategori TK','Daya Pembeda','Kategori DP','Korelasi Item-Total','Validitas','Rekomendasi']];
+    const N=analResults.length, itemStats=[];
+    const totalScores=analResults.map(r=>Number(r.score||0));
+    const meanTotal=N?totalScores.reduce((a,b)=>a+b,0)/N:0;
+    const sdTotal=N?Math.sqrt(totalScores.reduce((a,b)=>a+(b-meanTotal)**2,0)/N):0;
+    qs.forEach((q,i)=>{
+      const vals=analResults.map(r=>r.perQuestion&&r.perQuestion[i]!==undefined? (r.perQuestion[i]?1:0):null);
+      const validVals=vals.filter(v=>v!==null), answered=validVals.length, correct=validVals.reduce((a,b)=>a+b,0), wrong=answered-correct;
+      const tk=answered?correct/answered:null;
+      let kat=tk===null?'-':tk>=.70?'Mudah':tk>=.30?'Sedang':'Sulit';
+      const scoresForItem=analResults.map((r,j)=>vals[j]===null?null:vals[j]);
+      let dp=0, rxy=0;
+      if(N>=4 && answered>=4){
+        const sorted=[...analResults].sort((a,b)=>(a.score||0)-(b.score||0));
+        const group=Math.max(1,Math.floor(N*.27));
+        const low=sorted.slice(0,group), high=sorted.slice(-group);
+        const rateGroup=(arr)=>{const vv=arr.filter(r=>r.perQuestion&&r.perQuestion[i]!==undefined);return vv.length?vv.filter(r=>r.perQuestion[i]).length/vv.length:0};
+        dp=rateGroup(high)-rateGroup(low);
+      }
+      if(answered>=3 && sdTotal>0){
+        const pairs=analResults.map(r=>r.perQuestion&&r.perQuestion[i]!==undefined?[r.perQuestion[i]?1:0,Number(r.score||0)]:null).filter(Boolean);
+        const mx=pairs.reduce((a,p)=>a+p[0],0)/pairs.length, my=pairs.reduce((a,p)=>a+p[1],0)/pairs.length;
+        const sx=Math.sqrt(pairs.reduce((a,p)=>a+(p[0]-mx)**2,0)/pairs.length), sy=Math.sqrt(pairs.reduce((a,p)=>a+(p[1]-my)**2,0)/pairs.length);
+        if(sx&&sy)rxy=pairs.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/pairs.length/(sx*sy);
+      }
+      const katDP=dp>=.40?'Sangat baik':dp>=.30?'Baik':dp>=.20?'Cukup':dp>=0?'Lemah':'Negatif';
+      const valid=rxy>=.30?'Valid (indikatif)':'Perlu ditinjau';
+      const rekom=tk===null?'Data belum tersedia':tk<.20?'Tinjau soal sangat sulit':tk>.90?'Tinjau soal sangat mudah':dp<.20?'Periksa daya pembeda':'Pertahankan / evaluasi berkala';
+      itemStats.push({tk,dp,rxy,answered,correct});
+      itemRows.push([i+1,q.bab||'',q.type||'',q.difficulty||'',q.q||'',answered,correct,wrong,tk===null?'-':Number(tk.toFixed(3)),kat,Number(dp.toFixed(3)),katDP,Number(rxy.toFixed(3)),valid,rekom]);
+    });
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(itemRows),'Analisis Butir Detail');
+    // KR-20 dihitung pada matriks respons benar-salah (data tersedia)
+    const validMatrix=qs.map((q,i)=>analResults.map(r=>r.perQuestion&&r.perQuestion[i]!==undefined?(r.perQuestion[i]?1:0):0));
+    const k=qs.length, rowTotals=analResults.map(r=>qs.reduce((sum,q,i)=>sum+(r.perQuestion&&r.perQuestion[i]?1:0),0));
+    const varTotal=N?rowTotals.reduce((a,b)=>a+(b-(rowTotals.reduce((x,y)=>x+y,0)/N))**2,0)/N:0;
+    const sumPQ= itemStats.reduce((a,s)=>a+(s.tk===null?0:s.tk*(1-s.tk)),0);
+    const kr20=k>1&&varTotal>0?(k/(k-1))*(1-sumPQ/varTotal):null;
+    const relRows=[['Parameter','Nilai'],['Jumlah peserta',N],['Jumlah butir',k],['KR-20',kr20===null?'Tidak dapat dihitung':Number(kr20.toFixed(3))],['Interpretasi',kr20===null?'Data tidak mencukupi':kr20>=.90?'Sangat tinggi':kr20>=.80?'Tinggi':kr20>=.70?'Cukup':kr20>=.60?'Rendah':'Sangat rendah / tinjau butir'],['Catatan','KR-20 bersifat indikatif; respons kosong diperlakukan sebagai salah pada matriks perhitungan.']];
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(relRows),'Reliabilitas');
+    // DAFTAR REMEDIAL DAN PENGAYAAN
+    const remedRows=[['No','Nama','Kelas','Nilai','KKM','Status','Butir Salah/Kosong']];
+    analResults.forEach((r,i)=>{
+      if((r.score||0)<kkm){
+        const misses=qs.map((q,qi)=>r.perQuestion&&r.perQuestion[qi]===false?qi+1:null).filter(x=>x!==null).join(', ');
+        remedRows.push([remedRows.length,r.name||'',r.class||'',r.score||0,kkm,'Remedial',misses]);
+      }
+    });
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(remedRows),'Daftar Remedial');
+    const pengRows=[['No','Nama','Kelas','Nilai','KKM','Status']];
+    analResults.forEach((r,i)=>{if((r.score||0)>=kkm)pengRows.push([pengRows.length,r.name||'',r.class||'',r.score||0,kkm,'Tuntas / Pengayaan'])});
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pengRows),'Tuntas Pengayaan');
+
     XLSX.writeFile(wb,`Analisis_${analQuizData.title||'Kuis'}_${new Date().toLocaleDateString('id-ID')}.xlsx`);
     toast('Excel diunduh!','success');
 };
