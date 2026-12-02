@@ -47,7 +47,7 @@
 <div class="bg-ocean-700 p-4 text-white flex items-center justify-between sticky top-0 z-10"><h3 class="font-bold text-sm">✏️ Soal #<span id="sn">1</span></h3><button onclick="EL('m-se').classList.add('hidden')" class="w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 flex items-center justify-center">✕</button></div>
 <div class="p-5 space-y-3">
 <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Bab</label><input type="text" id="sb" class="w-full px-3 py-2 rounded-lg border text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div>
-<div class="grid grid-cols-2 gap-3"><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Tipe</label><select id="st" onchange="tgST()" class="w-full px-3 py-2 rounded-lg border text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"><option value="PG">PG</option><option value="BS">BS</option><option value="AN">AN</option></select></div><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Kesulitan</label><select id="sd" class="w-full px-3 py-2 rounded-lg border text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"><option value="mudah">Mudah</option><option value="sedang">Sedang</option><option value="sulit">Sulit</option></select></div></div>
+<div class="grid grid-cols-2 gap-3"><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Tipe</label><select id="st" onchange="tgST()" class="w-full px-3 py-2 rounded-lg border text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"><option value="PG">PG</option><option value="BS">BS</option><option value="AN">AN</option><option value="UR">UR (Uraian)</option></select></div><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Kesulitan</label><select id="sd" class="w-full px-3 py-2 rounded-lg border text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"><option value="mudah">Mudah</option><option value="sedang">Sedang</option><option value="sulit">Sulit</option></select></div></div>
 <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Pertanyaan</label><textarea id="sq" rows="3" class="w-full px-3 py-2 rounded-lg border text-sm focus:ring-2 focus:ring-brand-500 outline-none resize-y"></textarea></div>
 <div id="spg"><label class="block text-[11px] font-bold text-slate-600 mb-1">Opsi</label><div class="space-y-1.5"><div class="flex items-center gap-2"><span class="w-5 h-5 rounded bg-slate-200 flex items-center justify-center text-[10px] font-bold">A</span><input type="text" id="soa" class="flex-1 px-3 py-1.5 rounded-lg border text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div><div class="flex items-center gap-2"><span class="w-5 h-5 rounded bg-slate-200 flex items-center justify-center text-[10px] font-bold">B</span><input type="text" id="sob" class="flex-1 px-3 py-1.5 rounded-lg border text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div><div class="flex items-center gap-2"><span class="w-5 h-5 rounded bg-slate-200 flex items-center justify-center text-[10px] font-bold">C</span><input type="text" id="soc" class="flex-1 px-3 py-1.5 rounded-lg border text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div><div class="flex items-center gap-2"><span class="w-5 h-5 rounded bg-slate-200 flex items-center justify-center text-[10px] font-bold">D</span><input type="text" id="sod" class="flex-1 px-3 py-1.5 rounded-lg border text-sm focus:ring-2 focus:ring-brand-500 outline-none"></div></div><label class="block text-[11px] font-bold text-slate-600 mt-2 mb-1">Jawaban</label><select id="sap" class="w-full px-3 py-2 rounded-lg border text-sm bg-white"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
 <div id="sbs" class="hidden"><label class="block text-[11px] font-bold text-slate-600 mb-1">Jawaban</label><select id="sab" class="w-full px-3 py-2 rounded-lg border text-sm bg-white"><option value="0">BENAR</option><option value="1">SALAH</option></select></div>
@@ -473,7 +473,7 @@ function parseCSV(text){
         hdr.forEach((h,idx)=>{row[h]=cols[idx]||''});
         
         const type=(row.type||'').toUpperCase().trim();
-        if(!['PG','BS','AN'].includes(type))continue;
+        if(!['PG','BS','AN','UR'].includes(type))continue;
         
         const diff=['mudah','sedang','sulit'].includes((row.difficulty||'').toLowerCase())?row.difficulty.toLowerCase():'sedang';
         
@@ -494,7 +494,8 @@ function parseCSV(text){
             q.options=[row.option_a||'BENAR',row.option_b||'SALAH'];
             q.answer=parseInt(row.answer)||0;
         }
-        else{
+        else if(type==='UR'){q.answer=(row.answer||row.option_a||'').trim();q.options=[]}
+            else{
             // AN: kata jawaban di option_a atau answer
             let w=(row.answer||row.option_a||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
             q.answer=w;
@@ -549,10 +550,11 @@ function editSe(i){eIdx=i;const q=PQ[i];EL('sn').textContent=i+1;EL('sb').value=
 if(q.type==='PG'){EL('soa').value=q.options[0]||'';EL('sob').value=q.options[1]||'';EL('soc').value=q.options[2]||'';EL('sod').value=q.options[3]||'';EL('sap').value=q.answer}
 else if(q.type==='BS'){EL('sab').value=q.answer}else{EL('saa').value=q.answer}
 tgST();EL('m-se').classList.remove('hidden')}
-function tgST(){const t=EL('st').value;EL('spg').classList.toggle('hidden',t!=='PG');EL('sbs').classList.toggle('hidden',t!=='BS');EL('san').classList.toggle('hidden',t!=='AN')}
+function tgST(){const t=EL('st').value;EL('spg').classList.toggle('hidden',t!=='PG');EL('sbs').classList.toggle('hidden',t!=='BS');EL('san').classList.toggle('hidden',t!=='AN'&&t!=='UR')}
 function svSe(){const i=eIdx;if(i<0)return;const t=EL('st').value;PQ[i]={...PQ[i],bab:EL('sb').value,type:t,difficulty:EL('sd').value,q:EL('sq').value,discussion:EL('sdi').value};
 if(t==='PG'){PQ[i].options=[EL('soa').value,EL('sob').value,EL('soc').value,EL('sod').value].filter(o=>o);PQ[i].answer=parseInt(EL('sap').value)||0;delete PQ[i].letters}
 else if(t==='BS'){PQ[i].options=['BENAR','SALAH'];PQ[i].answer=parseInt(EL('sab').value)||0;delete PQ[i].letters}
+else if(t==='UR'){PQ[i].answer=EL('saa').value.trim();PQ[i].options=[];delete PQ[i].letters}
 else{const w=EL('saa').value.toUpperCase().replace(/[^A-Z0-9]/g,'');PQ[i].answer=w;PQ[i].letters=w.split('');PQ[i].options=[]}
 EL('m-se').classList.add('hidden');renderS3();toast('Disimpan!','success')}
 
@@ -713,21 +715,21 @@ function renderQz(){
 function getUI(sh,inp){const u=[];const t=[...inp];sh.forEach((l,i)=>{const m=t.indexOf(l);if(m!==-1){u.push(i);t.splice(m,1)}});return u}
 function renderGr(){const g=EL('qg');g.innerHTML='';AQ.forEach((q,i)=>{const a=UA[i]!==undefined&&UA[i]!=='';const c=i===CI;const b=document.createElement('button');b.className=`h-7 rounded-lg font-bold text-[9px] transition flex items-center justify-center border ${c?'ring-2 ring-gold-500 border-gold-500':''} ${a?'bg-brand-700 text-white border-brand-800':'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'}`;b.textContent=i+1;b.onclick=()=>{CI=i;renderQz();EL('gp').classList.add('hidden')};g.appendChild(b)})}
 
-async function calcRes(){stopTmr();let ok=0;const pQ={};const oMap=AQ.map(q=>QM.questions.findIndex(oq=>oq.q===q.q&&oq.type===q.type));
+async function calcRes(){stopTmr();let ok=0;const pQ={},ess={};const oMap=AQ.map(q=>QM.questions.findIndex(oq=>oq.q===q.q&&oq.type===q.type));
 const dB={mudah:{c:0,t:0},sedang:{c:0,t:0},sulit:{c:0,t:0}};
-AQ.forEach((q,i)=>{const ua=UA[i];let correct=false;if(q.type==='PG'||q.type==='BS'){if(ua===q.answer)correct=true}else if(q.type==='AN'){if(ua&&ua.toUpperCase()===q.answer.toUpperCase())correct=true}
+AQ.forEach((q,i)=>{const ua=UA[i];let correct=false;if(q.type==='UR'){const o0=oMap[i];if(o0>=0)ess[o0]=ua||'';return}if(q.type==='PG'||q.type==='BS'){if(ua===q.answer)correct=true}else if(q.type==='AN'){if(ua&&ua.toUpperCase()===q.answer.toUpperCase())correct=true}
 if(correct)ok++;const oi=oMap[i];if(oi>=0)pQ[oi]=correct;const d=q.difficulty||'sedang';if(!dB[d])dB[d]={c:0,t:0};dB[d].t++;if(correct)dB[d].c++});
-const tot=AQ.length,wrong=tot-ok,skip=tot-Object.keys(UA).filter(k=>UA[k]!==undefined&&UA[k]!=='').length;
-const sc=Math.round(ok/tot*100),kkm=QM?.kkm||75;
+const nUR=AQ.filter(x=>x.type==='UR').length;const tot=AQ.length-nUR,wrong=tot-ok,skip=tot-Object.keys(UA).filter(k=>UA[k]!==undefined&&UA[k]!==''&&AQ[k].type!=='UR').length;
+const sc=Math.round(ok/Math.max(tot,1)*100),kkm=QM?.kkm||75;
 EL('ru').textContent=`${SN} | ${SC}`;EL('rs').textContent=sc;EL('rok').textContent=ok;EL('rno').textContent=wrong-skip;EL('rtt').textContent=tot;EL('rsk').textContent=skip;
 EL('rde').textContent=`${dB.mudah.c}/${dB.mudah.t}`;EL('rdm').textContent=`${dB.sedang.c}/${dB.sedang.t}`;EL('rdh').textContent=`${dB.sulit.c}/${dB.sulit.t}`;
 if(sc>=kkm){EL('rx').textContent='LULUS 🎉';EL('rx').className='mt-2 px-4 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white shadow';EL('ri').textContent='🏆'}
 else{EL('rx').textContent='REMEDIAL 💪';EL('rx').className='mt-2 px-4 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow';EL('ri').textContent='📖'}
-renderRv();showS('s-res');
-if(QID){try{await db.collection('quizzes').doc(QID).collection('results').add({name:SN,class:SC,score:sc,correct:ok,wrong:tot-ok,total:tot,skipped:skip,perQuestion:pQ,diffBreakdown:dB,timestamp:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}}
+renderRv();showS('s-res');if(nUR)toast('Nilai sementara. Soal uraian akan dinilai guru.','info');
+if(QID){try{await db.collection('quizzes').doc(QID).collection('results').add({name:SN,class:SC,score:sc,correct:ok,wrong:tot-ok,total:tot,skipped:skip,essay:ess,nUR:nUR,perQuestion:pQ,diffBreakdown:dB,timestamp:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}}
 }
 function renderRv(){const c=EL('rvb');c.innerHTML='';AQ.forEach((q,i)=>{const ua=UA[i];let ok=false,uT='Tidak dijawab';
-if(q.type==='PG'){if(ua!==undefined){uT=`${String.fromCharCode(65+ua)}. ${q.options[ua]}`;ok=ua===q.answer}}else if(q.type==='BS'){if(ua!==undefined){uT=q.options[ua];ok=ua===q.answer}}else if(q.type==='AN'){if(ua){uT=ua.toUpperCase();ok=ua.toUpperCase()===q.answer.toUpperCase()}}
+if(q.type==='PG'){if(ua!==undefined){uT=`${String.fromCharCode(65+ua)}. ${q.options[ua]}`;ok=ua===q.answer}}else if(q.type==='BS'){if(ua!==undefined){uT=q.options[ua];ok=ua===q.answer}}else if(q.type==='AN'){if(ua){uT=ua.toUpperCase();ok=ua.toUpperCase()===q.answer.toUpperCase()}}else if(q.type==='UR'){uT=ua||'Tidak dijawab';ok=!!ua}
 let cT='';if(q.type==='PG')cT=`${String.fromCharCode(65+q.answer)}. ${q.options[q.answer]}`;else if(q.type==='BS')cT=q.options[q.answer];else cT=q.answer;
 const dc=q.difficulty==='mudah'?'dM':q.difficulty==='sulit'?'dH':'dS';const d=document.createElement('div');d.className=`p-3 rounded-xl border ${ok?'border-emerald-200 bg-emerald-50/40':'border-rose-200 bg-rose-50/40'}`;
 d.innerHTML=`<div class="flex items-start justify-between gap-2 mb-1 flex-wrap"><div class="flex gap-1"><span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${ok?'bg-emerald-600 text-white':'bg-rose-600 text-white'}">#${i+1} ${ok?'✓':'✗'}</span><span class="text-[8px] font-bold px-1 py-0.5 rounded ${dc}">${q.difficulty}</span></div><span class="text-[9px] text-slate-500">${q.bab}</span></div><p class="text-xs font-bold text-slate-800 mb-2">${q.q}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] mb-2"><div class="p-2 rounded bg-white border ${ok?'border-emerald-300 text-emerald-900':'border-rose-300 text-rose-900'}"><span class="font-bold block text-[8px] uppercase text-slate-400">Anda:</span>${uT}</div><div class="p-2 rounded bg-white border"><span class="font-bold block text-[8px] uppercase text-slate-400">Kunci:</span><span class="font-bold text-brand-800">${cT}</span></div></div><div class="text-[11px] bg-white/80 p-2 rounded border text-slate-600">💡 ${q.discussion}</div>`;c.appendChild(d)})}
