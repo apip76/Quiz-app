@@ -21,4 +21,4 @@ Header baru (12 kolom, pemisah backslash `\`):
 - MJ (Menjodohkan): `option_a` = `kiri=kanan|kiri=kanan|...` (min. 2 pasangan), kolom lain kosong.
 - AN: option_a = kata jawaban huruf besar.
 - UR (Uraian): `answer` = kunci/pedoman penskoran; dinilai di tab "Penilaian Uraian".
-Penilaian sebagian: PM = (jawaban benar dipilih − pilihan salah) ÷ jumlah kunci, minimal 0; MJ = pasangan benar ÷ jumlah pasangan.
+Penilaian sebagian: PM = (jawaban benar dipilih − pilihan salah) ÷ jumlah kunci, minimal 0, dan mencentang SEMUA opsi dianggap salah (skor 0); MJ = pasangan benar ÷ jumlah pasangan.

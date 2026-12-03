@@ -180,7 +180,7 @@ const RPT = (() => {
       const og = (q, sym) => { const short = q.options.every(o => String(o).length <= 22); return `<div class="og" style="grid-template-columns:${short ? '1fr 1fr' : '1fr'}">${q.options.map((o, k) => `<div>${sym}${L[k]}. ${esc(o)}</div>`).join('')}</div>`; };
       const sections = [
         ['PG', 'PILIHAN GANDA', 'Pilih satu jawaban yang paling tepat dengan memberi tanda silang (X).', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${og(q, '')}</div>`],
-        ['PM', 'PILIHAN GANDA MAJEMUK', 'Centang semua jawaban yang benar (jawaban benar lebih dari satu).', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${og(q, '☐ ')}</div>`],
+        ['PM', 'PILIHAN GANDA MAJEMUK', 'Centang semua jawaban yang benar. Mencentang semua pilihan dianggap salah.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${og(q, '☐ ')}</div>`],
         ['BS', 'BENAR / SALAH', 'Lingkari B jika pernyataan benar atau S jika salah.', (q, i) => `<div class="q" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><span class="n">${i + 1}.</span>${esc(q.q)}</div><div style="white-space:nowrap"><span class="bx">B</span><span class="bx">S</span></div></div>`],
         ['MJ', 'MENJODOHKAN', 'Tuliskan huruf pasangan yang tepat pada kurung di depan nomor.', (q, i) => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}<div class="mj"><div>${(q.pairs || []).map((p, k) => `<div style="margin:3px 0"><span class="bl"></span> ${k + 1}. ${esc(p.l)}</div>`).join('')}</div><div>${rs.map((r, k) => `<div style="margin:3px 0">${L[k]}. ${esc(r)}</div>`).join('')}</div></div></div>`; }],
         ['AN', 'ISIAN SINGKAT', 'Tulis jawaban yang tepat pada tempat yang disediakan.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}<div class="ln" style="margin-top:8px"></div></div>`],
@@ -369,7 +369,7 @@ const RPT = (() => {
         const ta = document.createElement('textarea'); ta.rows = 7; ta.placeholder = 'Tulis jawaban Anda di sini...'; ta.className = 'w-full p-3 rounded-xl border-2 border-slate-200 text-sm focus:border-brand-700 outline-none'; ta.value = UA[CI] || '';
         ta.oninput = () => { UA[CI] = ta.value; renderGr(); }; $('qo').appendChild(ta);
       } else if (q.type === 'PM') {
-        badge('PM', 'bg-teal-100 text-teal-800 border-teal-300'); $('qo').insertAdjacentHTML('beforeend', '<p class="text-[11px] font-bold text-teal-700 mb-1">Pilih semua jawaban yang benar</p>');
+        badge('PM', 'bg-teal-100 text-teal-800 border-teal-300'); $('qo').insertAdjacentHTML('beforeend', '<p class="text-[11px] font-bold text-teal-700 mb-1">Pilih semua jawaban yang benar. Mencentang semua opsi dianggap salah.</p>');
         const cur = UA[CI] || [];
         q.options.forEach((o, k) => {
           const on = cur.includes(k), b = document.createElement('button'); b.type = 'button';
