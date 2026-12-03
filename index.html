@@ -473,7 +473,7 @@ function parseCSV(text){
         hdr.forEach((h,idx)=>{row[h]=cols[idx]||''});
         
         const type=(row.type||'').toUpperCase().trim();
-        if(!['PG','BS','AN','UR'].includes(type))continue;
+        if(!['PG','BS','AN','UR','PM','MJ'].includes(type))continue;
         
         const diff=['mudah','sedang','sulit'].includes((row.difficulty||'').toLowerCase())?row.difficulty.toLowerCase():'sedang';
         
@@ -487,13 +487,15 @@ function parseCSV(text){
         };
         
         if(type==='PG'){
-            q.options=[row.option_a||'',row.option_b||'',row.option_c||'',row.option_d||''].filter(o=>o);
+            q.options=[row.option_a||'',row.option_b||'',row.option_c||'',row.option_d||'',row.option_e||'',row.option_f||''].filter(o=>o);
             q.answer=parseInt(row.answer)||0;
         }
         else if(type==='BS'){
             q.options=[row.option_a||'BENAR',row.option_b||'SALAH'];
             q.answer=parseInt(row.answer)||0;
         }
+        else if(type==='PM'){q.options=[row.option_a||'',row.option_b||'',row.option_c||'',row.option_d||'',row.option_e||'',row.option_f||''].filter(o=>o);q.answer=[...new Set((String(row.answer||'').toUpperCase().match(/[A-F]/g)||[]).map(c=>c.charCodeAt(0)-65))].filter(k=>k<q.options.length).sort((a,b)=>a-b)}
+        else if(type==='MJ'){q.options=[];q.pairs=(row.option_a||'').split('|').map(x=>x.split('=')).filter(x=>x.length>=2&&x[0].trim()&&x.slice(1).join('=').trim()).map(x=>({l:x[0].trim(),r:x.slice(1).join('=').trim()}));q.answer=''}
         else if(type==='UR'){q.answer=(row.answer||row.option_a||'').trim();q.options=[]}
             else{
             // AN: kata jawaban di option_a atau answer
@@ -506,7 +508,7 @@ function parseCSV(text){
     return qs;
 }
 
-function prepQ(qs){let sh=shuf(qs);sh=sh.map(q=>{if(q.type==='PG'){const ix=q.options.map((o,i)=>({t:o,ok:i===q.answer}));const s=shuf(ix);return{...q,options:s.map(o=>o.t),answer:s.findIndex(o=>o.ok)}}if(q.type==='AN')return{...q,shuffledLetters:shuf(q.letters)};return q});AQ=sh;UA={};CI=0;AI=[]}
+function prepQ(qs){let sh=shuf(qs);sh=sh.map(q=>{if(q.type==='PG'){const ix=q.options.map((o,i)=>({t:o,ok:i===q.answer}));const s=shuf(ix);return{...q,options:s.map(o=>o.t),answer:s.findIndex(o=>o.ok)}}if(q.type==='PM'){const ix=q.options.map((o,i)=>({t:o,ok:(q.answer||[]).includes(i)}));const s2=shuf(ix);return{...q,options:s2.map(o=>o.t),answer:s2.map((o,i)=>o.ok?i:-1).filter(i=>i>=0)}}if(q.type==='MJ')return{...q,rOpts:shuf((q.pairs||[]).map(p=>p.r))};if(q.type==='AN')return{...q,shuffledLetters:shuf(q.letters)};return q});AQ=sh;UA={};CI=0;AI=[]}
 
 // CSV UPLOAD
 const csvDrop=EL('csv-drop'),csvF=EL('csv-f');
@@ -539,7 +541,7 @@ function handleCSV(file){
 function renderS3(){
     EL('s3-tot').textContent=PQ.length;const list=EL('s3-list');list.innerHTML='';
     PQ.forEach((q,i)=>{const dc=q.difficulty==='mudah'?'dM':q.difficulty==='sulit'?'dH':'dS';
-    let ap='';if(q.type==='PG')ap=`${String.fromCharCode(65+q.answer)}. ${q.options[q.answer]||''}`;else if(q.type==='BS')ap=q.answer===0?'BENAR':'SALAH';else ap=q.answer;
+    let ap='';if(q.type==='PG')ap=`${String.fromCharCode(65+q.answer)}. ${q.options[q.answer]||''}`;else if(q.type==='BS')ap=q.answer===0?'BENAR':'SALAH';else if(q.type==='PM')ap=(q.answer||[]).map(i=>String.fromCharCode(65+i)).join(', ');else if(q.type==='MJ')ap=(q.pairs||[]).length+' pasangan';else ap=q.answer;
     const d=document.createElement('div');d.className='p-3 border rounded-xl bg-slate-50 hover:bg-white transition flex items-start gap-2';
     d.innerHTML=`<span class="w-6 h-6 rounded-lg bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 shrink-0 mt-0.5">${i+1}</span><div class="flex-1 min-w-0"><div class="flex gap-1 mb-0.5"><span class="px-1 py-0.5 rounded text-[8px] font-bold bg-slate-200">${q.type}</span><span class="px-1 py-0.5 rounded text-[8px] font-bold ${dc}">${q.difficulty}</span><span class="text-[9px] text-slate-400 truncate">${q.bab}</span></div><p class="text-[11px] font-medium text-slate-800 truncate">${q.q}</p><p class="text-[10px] text-slate-500 mt-0.5 truncate">✅ ${ap}</p></div><div class="flex gap-1 shrink-0"><button onclick="editSe(${i})" class="px-2 py-1 bg-ocean-100 text-ocean-800 rounded text-[9px] font-bold hover:bg-ocean-200">✏️</button><button onclick="delQ(${i})" class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-[9px] font-bold hover:bg-rose-200">🗑️</button></div>`;
     list.appendChild(d)});
@@ -600,7 +602,7 @@ EL('btn-pub').onclick=async()=>{
     if(sdt&&edt&&new Date(sdt)>=new Date(edt)){toast('Waktu selesai harus setelah mulai!','warn');return}
     const cls=EL('i-cls').value.trim()?EL('i-cls').value.split(',').map(c=>c.trim()).filter(c=>c):['Umum'];
     const code=genC(6);const btn=EL('btn-pub');btn.disabled=true;btn.innerHTML='⏳ Menyimpan...';
-    try{const qDB=PQ.map(q=>{const o={bab:q.bab,type:q.type,difficulty:q.difficulty,q:q.q,answer:q.answer,discussion:q.discussion};if(q.type==='PG'||q.type==='BS')o.options=q.options;if(q.type==='AN')o.letters=q.letters;return o});
+    try{const qDB=PQ.map(q=>{const o={bab:q.bab,type:q.type,difficulty:q.difficulty,q:q.q,answer:q.answer,discussion:q.discussion};if(['PG','BS','PM'].includes(q.type))o.options=q.options;if(q.type==='MJ')o.pairs=q.pairs;if(q.type==='AN')o.letters=q.letters;return o});
     await db.collection('quizzes').doc(code).set({title,subject:EL('i-subj').value.trim(),target:EL('i-target').value.trim(),classes:cls,kkm:parseInt(EL('i-kkm').value)||75,duration:dur,scheduleStart:sdt,scheduleEnd:edt,code,questions:qDB,createdBy:CU.uid,createdByName:CU.displayName||'',createdByEmail:CU.email||'',createdAt:firebase.firestore.FieldValue.serverTimestamp(),questionCount:qDB.length,roster:RPT.roster()});
     const base=location.origin+location.pathname;EL('o-link').value=`${base}?code=${code}`;EL('o-code').value=code;EL('lnk-box').classList.remove('hidden');toast('Dipublikasikan!','success');loadQ();loadAS()}catch(e){toast('Gagal: '+e.message,'error')}finally{btn.disabled=false;btn.innerHTML='🚀 Publish & Generate Link'}
 };
@@ -685,7 +687,7 @@ EL('fbox').classList.remove('hidden');toast('Ditemukan!','success');RPT.joinRost
 EL('bgo').onclick=()=>{const nm=EL('jn').value.trim(),cl=EL('jk').value;if(!nm){toast('Nama!','warn');return}if(!cl){toast('Kelas!','warn');return}
 const now=new Date();if(QM.scheduleStart&&now<new Date(QM.scheduleStart)){toast('Belum dimulai!','error');return}if(QM.scheduleEnd&&now>new Date(QM.scheduleEnd)){toast('Sudah berakhir!','error');return}
 SN=nm;SC=cl;const hi=EL('hui');hi.classList.remove('hidden');hi.classList.add('flex');EL('hnm').textContent=SN;EL('hrl').textContent=SC;EL('hsub').textContent=QM.title||'';
-const qs=QM.questions.map((q,i)=>({id:i+1,bab:q.bab,type:q.type,difficulty:q.difficulty||'sedang',q:q.q,options:q.options||[],letters:q.letters||[],answer:q.answer,discussion:q.discussion}));
+const qs=QM.questions.map((q,i)=>({id:i+1,bab:q.bab,type:q.type,difficulty:q.difficulty||'sedang',q:q.q,options:q.options||[],letters:q.letters||[],pairs:q.pairs||[],answer:q.answer,discussion:q.discussion}));
 prepQ(qs);EL('tq').textContent=AQ.length;showS('s-quiz');renderQz();renderGr();startTmr(QM.duration||60)};
 
 function checkURL(){const p=new URLSearchParams(location.search);const c=p.get('code');if(c){EL('jc').value=c.toUpperCase();showS('s-join');setTimeout(()=>EL('bfnd').click(),500)}}
@@ -694,7 +696,7 @@ function checkURL(){const p=new URLSearchParams(location.search);const c=p.get('
 EL('bgrd').onclick=()=>EL('gp').classList.toggle('hidden');
 EL('bp').onclick=()=>{if(CI>0){CI--;renderQz()}};EL('bn').onclick=()=>{if(CI<AQ.length-1){CI++;renderQz()}};
 EL('bf').onclick=()=>{const a=Object.keys(UA).filter(k=>UA[k]!==undefined&&UA[k]!=='').length;if(a<AQ.length&&!confirm(`Baru ${a}/${AQ.length}. Selesaikan?`))return;calcRes()};
-EL('bre').onclick=()=>{if(QM){prepQ(QM.questions.map((q,i)=>({id:i+1,bab:q.bab,type:q.type,difficulty:q.difficulty||'sedang',q:q.q,options:q.options||[],letters:q.letters||[],answer:q.answer,discussion:q.discussion})))}EL('tq').textContent=AQ.length;showS('s-quiz');renderQz();renderGr();startTmr(QM?.duration||60)};
+EL('bre').onclick=()=>{if(QM){prepQ(QM.questions.map((q,i)=>({id:i+1,bab:q.bab,type:q.type,difficulty:q.difficulty||'sedang',q:q.q,options:q.options||[],letters:q.letters||[],pairs:q.pairs||[],answer:q.answer,discussion:q.discussion})))}EL('tq').textContent=AQ.length;showS('s-quiz');renderQz();renderGr();startTmr(QM?.duration||60)};
 
 function renderQz(){
     const q=AQ[CI];EL('cq').textContent=CI+1;EL('qb').textContent=q.bab;EL('qt').textContent=`${CI+1}. ${q.q}`;EL('pb').style.width=`${Math.round((CI+1)/AQ.length*100)}%`;
@@ -715,22 +717,22 @@ function renderQz(){
 function getUI(sh,inp){const u=[];const t=[...inp];sh.forEach((l,i)=>{const m=t.indexOf(l);if(m!==-1){u.push(i);t.splice(m,1)}});return u}
 function renderGr(){const g=EL('qg');g.innerHTML='';AQ.forEach((q,i)=>{const a=UA[i]!==undefined&&UA[i]!=='';const c=i===CI;const b=document.createElement('button');b.className=`h-7 rounded-lg font-bold text-[9px] transition flex items-center justify-center border ${c?'ring-2 ring-gold-500 border-gold-500':''} ${a?'bg-brand-700 text-white border-brand-800':'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'}`;b.textContent=i+1;b.onclick=()=>{CI=i;renderQz();EL('gp').classList.add('hidden')};g.appendChild(b)})}
 
-async function calcRes(){stopTmr();let ok=0;const pQ={},ess={};const oMap=AQ.map(q=>QM.questions.findIndex(oq=>oq.q===q.q&&oq.type===q.type));
+async function calcRes(){stopTmr();let ok=0;const pQ={},ess={},pf={};const oMap=AQ.map(q=>QM.questions.findIndex(oq=>oq.q===q.q&&oq.type===q.type));
 const dB={mudah:{c:0,t:0},sedang:{c:0,t:0},sulit:{c:0,t:0}};
-AQ.forEach((q,i)=>{const ua=UA[i];let correct=false;if(q.type==='UR'){const o0=oMap[i];if(o0>=0)ess[o0]=ua||'';return}if(q.type==='PG'||q.type==='BS'){if(ua===q.answer)correct=true}else if(q.type==='AN'){if(ua&&ua.toUpperCase()===q.answer.toUpperCase())correct=true}
-if(correct)ok++;const oi=oMap[i];if(oi>=0)pQ[oi]=correct;const d=q.difficulty||'sedang';if(!dB[d])dB[d]={c:0,t:0};dB[d].t++;if(correct)dB[d].c++});
-const nUR=AQ.filter(x=>x.type==='UR').length;const tot=AQ.length-nUR,wrong=tot-ok,skip=tot-Object.keys(UA).filter(k=>UA[k]!==undefined&&UA[k]!==''&&AQ[k].type!=='UR').length;
+AQ.forEach((q,i)=>{const ua=UA[i];let correct=false,f;if(q.type==='UR'){const o0=oMap[i];if(o0>=0)ess[o0]=ua||'';return}if(q.type==='PG'||q.type==='BS'){if(ua===q.answer)correct=true}else if(q.type==='AN'){if(ua&&ua.toUpperCase()===q.answer.toUpperCase())correct=true}else if(q.type==='PM'){const u=Array.isArray(ua)?ua:[],h=u.filter(x=>q.answer.includes(x)).length;f=q.answer.length?Math.max(0,(h-(u.length-h))/q.answer.length):0;correct=f===1}else if(q.type==='MJ'){f=Array.isArray(ua)&&q.pairs.length?q.pairs.filter((p,k)=>ua[k]===p.r).length/q.pairs.length:0;correct=f===1}
+ok+=(f!==undefined?f:(correct?1:0));const oi=oMap[i];if(oi>=0){pQ[oi]=correct;if(f!==undefined)pf[oi]=Math.round(f*100)/100}const d=q.difficulty||'sedang';if(!dB[d])dB[d]={c:0,t:0};dB[d].t++;dB[d].c+=(f!==undefined?f:(correct?1:0))});
+ok=Math.round(ok*100)/100;Object.values(dB).forEach(x=>x.c=Math.round(x.c*10)/10);const nUR=AQ.filter(x=>x.type==='UR').length;const tot=AQ.length-nUR,wrong=Math.round((tot-ok)*100)/100,skip=tot-Object.keys(UA).filter(k=>UA[k]!==undefined&&UA[k]!==''&&AQ[k].type!=='UR').length;
 const sc=Math.round(ok/Math.max(tot,1)*100),kkm=QM?.kkm||75;
-EL('ru').textContent=`${SN} | ${SC}`;EL('rs').textContent=sc;EL('rok').textContent=ok;EL('rno').textContent=wrong-skip;EL('rtt').textContent=tot;EL('rsk').textContent=skip;
+EL('ru').textContent=`${SN} | ${SC}`;EL('rs').textContent=sc;EL('rok').textContent=ok;EL('rno').textContent=Math.round((wrong-skip)*100)/100;EL('rtt').textContent=tot;EL('rsk').textContent=skip;
 EL('rde').textContent=`${dB.mudah.c}/${dB.mudah.t}`;EL('rdm').textContent=`${dB.sedang.c}/${dB.sedang.t}`;EL('rdh').textContent=`${dB.sulit.c}/${dB.sulit.t}`;
 if(sc>=kkm){EL('rx').textContent='LULUS 🎉';EL('rx').className='mt-2 px-4 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white shadow';EL('ri').textContent='🏆'}
 else{EL('rx').textContent='REMEDIAL 💪';EL('rx').className='mt-2 px-4 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow';EL('ri').textContent='📖'}
 renderRv();showS('s-res');if(nUR)toast('Nilai sementara. Soal uraian akan dinilai guru.','info');
-if(QID){try{await db.collection('quizzes').doc(QID).collection('results').add({name:SN,class:SC,score:sc,correct:ok,wrong:tot-ok,total:tot,skipped:skip,essay:ess,nUR:nUR,perQuestion:pQ,diffBreakdown:dB,timestamp:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}}
+if(QID){try{await db.collection('quizzes').doc(QID).collection('results').add({name:SN,class:SC,score:sc,correct:ok,wrong:tot-ok,total:tot,skipped:skip,essay:ess,nUR:nUR,perQuestion:pQ,pf:pf,diffBreakdown:dB,timestamp:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}}
 }
 function renderRv(){const c=EL('rvb');c.innerHTML='';AQ.forEach((q,i)=>{const ua=UA[i];let ok=false,uT='Tidak dijawab';
-if(q.type==='PG'){if(ua!==undefined){uT=`${String.fromCharCode(65+ua)}. ${q.options[ua]}`;ok=ua===q.answer}}else if(q.type==='BS'){if(ua!==undefined){uT=q.options[ua];ok=ua===q.answer}}else if(q.type==='AN'){if(ua){uT=ua.toUpperCase();ok=ua.toUpperCase()===q.answer.toUpperCase()}}else if(q.type==='UR'){uT=ua||'Tidak dijawab';ok=!!ua}
-let cT='';if(q.type==='PG')cT=`${String.fromCharCode(65+q.answer)}. ${q.options[q.answer]}`;else if(q.type==='BS')cT=q.options[q.answer];else cT=q.answer;
+if(q.type==='PG'){if(ua!==undefined){uT=`${String.fromCharCode(65+ua)}. ${q.options[ua]}`;ok=ua===q.answer}}else if(q.type==='BS'){if(ua!==undefined){uT=q.options[ua];ok=ua===q.answer}}else if(q.type==='AN'){if(ua){uT=ua.toUpperCase();ok=ua.toUpperCase()===q.answer.toUpperCase()}}else if(q.type==='UR'){uT=ua||'Tidak dijawab';ok=!!ua}else if(q.type==='PM'){if(Array.isArray(ua)){uT=ua.map(i=>String.fromCharCode(65+i)+'. '+q.options[i]).join('; ');ok=ua.length===q.answer.length&&q.answer.every(a=>ua.includes(a));uT+=' → skor '+Math.round(Math.max(0,(ua.filter(x=>q.answer.includes(x)).length-ua.filter(x=>!q.answer.includes(x)).length)/q.answer.length)*100)+'%'}}else if(q.type==='MJ'){if(Array.isArray(ua)){uT=q.pairs.map((p,k)=>p.l+' → '+(ua[k]||'-')).join('; ');ok=q.pairs.every((p,k)=>ua[k]===p.r);uT+=' → skor '+Math.round(q.pairs.filter((p,k)=>ua[k]===p.r).length/q.pairs.length*100)+'%'}}
+let cT='';if(q.type==='PG')cT=`${String.fromCharCode(65+q.answer)}. ${q.options[q.answer]}`;else if(q.type==='BS')cT=q.options[q.answer];else if(q.type==='PM')cT=q.answer.map(i=>String.fromCharCode(65+i)+'. '+q.options[i]).join('; ');else if(q.type==='MJ')cT=q.pairs.map(p=>p.l+' → '+p.r).join('; ');else cT=q.answer;
 const dc=q.difficulty==='mudah'?'dM':q.difficulty==='sulit'?'dH':'dS';const d=document.createElement('div');d.className=`p-3 rounded-xl border ${ok?'border-emerald-200 bg-emerald-50/40':'border-rose-200 bg-rose-50/40'}`;
 d.innerHTML=`<div class="flex items-start justify-between gap-2 mb-1 flex-wrap"><div class="flex gap-1"><span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${ok?'bg-emerald-600 text-white':'bg-rose-600 text-white'}">#${i+1} ${ok?'✓':'✗'}</span><span class="text-[8px] font-bold px-1 py-0.5 rounded ${dc}">${q.difficulty}</span></div><span class="text-[9px] text-slate-500">${q.bab}</span></div><p class="text-xs font-bold text-slate-800 mb-2">${q.q}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] mb-2"><div class="p-2 rounded bg-white border ${ok?'border-emerald-300 text-emerald-900':'border-rose-300 text-rose-900'}"><span class="font-bold block text-[8px] uppercase text-slate-400">Anda:</span>${uT}</div><div class="p-2 rounded bg-white border"><span class="font-bold block text-[8px] uppercase text-slate-400">Kunci:</span><span class="font-bold text-brand-800">${cT}</span></div></div><div class="text-[11px] bg-white/80 p-2 rounded border text-slate-600">💡 ${q.discussion}</div>`;c.appendChild(d)})}
 

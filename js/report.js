@@ -6,9 +6,9 @@ const RPT = (() => {
   const cfg = () => ld('rptCfg', { school: '', head: '', headNip: '', teacher: '', teacherNip: '' });
   const roster = () => ld('rptRoster', []);
   const PAL = ['#2563eb', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
-  const TYPES = [['PG', 'Pilihan Ganda', 'bar'], ['BS', 'Benar / Salah', 'donut'], ['AN', 'Isian Singkat (Anagram)', 'pie'], ['UR', 'Uraian', 'ur']];
+  const TYPES = [['PG', 'Pilihan Ganda', 'bar'], ['PM', 'PG Majemuk', 'funnel'], ['BS', 'Benar / Salah', 'donut'], ['MJ', 'Menjodohkan', 'rose'], ['AN', 'Isian Singkat (Anagram)', 'pie'], ['UR', 'Uraian', 'ur']];
   const sigDate = () => { const c = cfg(); return (c.place || '........................') + ', ' + (c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : today()); };
-  const kop = sub => { const c = cfg(), im = u => u ? `<img src="${u}" style="height:64px;max-width:90px;object-fit:contain">` : '<div style="width:64px"></div>'; return `<div class="kop" style="display:flex;align-items:center;justify-content:space-between;gap:8px">${im(c.logoL)}<div style="flex:1"><div style="font-size:16px;font-weight:700">${esc(c.school) || 'NAMA SEKOLAH'}</div><div style="font-size:12px">${sub}</div></div>${im(c.logoR)}</div>`; };
+  const kop = sub => { const c = cfg(), im = u => u ? `<img src="${u}" style="height:76px;width:76px;object-fit:contain">` : '<div style="width:76px"></div>'; return `<div class="kop" style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:4px double #111;padding-bottom:8px;margin-bottom:10px">${im(c.logoL)}<div style="flex:1;text-align:center;line-height:1.35"><div style="font-size:19px;font-weight:800;letter-spacing:.5px;text-transform:uppercase">${esc(c.school) || 'NAMA SEKOLAH'}</div><div style="font-size:12px;margin-top:3px">${sub}</div></div>${im(c.logoR)}</div>`; };
   const today = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
   /* ---------- statistik ---------- */
@@ -35,10 +35,32 @@ const RPT = (() => {
 
   /* ---------- grafik 3D (SVG) ---------- */
   const shade = (h, f) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(h.substr(i, 2), 16) * f))).toString(16).padStart(2, '0')).join('');
+  const legend = (items, s) => items.reduce((a, it, k) => a + `<rect x="215" y="${55 + k * 19}" width="9" height="9" fill="${it.c}"/><text x="229" y="${63 + k * 19}" font-size="9" fill="#334155">${esc(it.l.length > 14 ? it.l.slice(0, 13) + '…' : it.l)}: <tspan font-weight="700">${it.v}</tspan></text>`, s);
+  function rose(items, s) {
+    const cx = 105, cy = 105, R = 80, k = Math.PI * 2 / items.length, mx = Math.max(...items.map(i => i.v), 1);
+    const sl = items.map((it, n) => { const a0 = -Math.PI / 2 + n * k; return { it, r: R * Math.sqrt(Math.max(it.v, mx * .03) / mx), a0, a1: a0 + Math.min(k, 2 * Math.PI - .001) }; });
+    const P = (r, a, dy) => `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + dy + r * .56 * Math.sin(a)).toFixed(1)}`;
+    const path = (t, dy) => `M${cx},${cy + dy} L${P(t.r, t.a0, dy)} A${t.r.toFixed(1)},${(t.r * .56).toFixed(1)} 0 ${t.a1 - t.a0 > Math.PI ? 1 : 0} 1 ${P(t.r, t.a1, dy)} Z`;
+    for (let d = 14; d >= 2; d -= 2) sl.forEach(t => { s += `<path d="${path(t, d)}" fill="${shade(t.it.c, .62)}"/>`; });
+    sl.forEach(t => { s += `<path d="${path(t, 0)}" fill="${t.it.c}" stroke="#fff" stroke-width="1"/>`; });
+    sl.filter(t => t.it.v > 0).forEach(t => { const m = (t.a0 + t.a1) / 2; s += `<text x="${(cx + t.r * .6 * Math.cos(m)).toFixed(1)}" y="${(cy + t.r * .34 * Math.sin(m) + 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">${t.it.v}</text>`; });
+    return legend(items, s) + '</svg>';
+  }
+  function funnel(items, s) {
+    items = [...items].sort((a, b) => b.v - a.v);
+    const n = items.length, mx = Math.max(...items.map(i => i.v), 1), h = Math.min(38, 150 / n), cx = 110, w = i => Math.max(16, 180 * items[i].v / mx);
+    items.forEach((it, k) => {
+      const w0 = w(k), w1 = k < n - 1 ? w(k + 1) : w0 * .7, y = 40 + k * (h + 3), p = dy => `${cx - w0 / 2},${y + dy} ${cx + w0 / 2},${y + dy} ${cx + w1 / 2},${y + h + dy} ${cx - w1 / 2},${y + h + dy}`;
+      s += `<polygon points="${p(7)}" fill="${shade(it.c, .62)}"/><polygon points="${p(0)}" fill="${it.c}" stroke="#fff"/><text x="${cx}" y="${y + h / 2 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${it.v}</text>`;
+    });
+    return legend(items, s) + '</svg>';
+  }
   function chart3D(shape, items, title) {
     const W = 330, H = 210, tot = items.reduce((a, b) => a + b.v, 0);
     let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Arial,sans-serif"><text x="${W / 2}" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">${esc(title)}</text>`;
     if (!tot) return s + `<text x="${W / 2}" y="110" text-anchor="middle" font-size="11" fill="#94a3b8">Belum ada data</text></svg>`;
+    if (shape === 'rose') return rose(items, s);
+    if (shape === 'funnel') return funnel(items, s);
     if (shape === 'bar') {
       const n = items.length, gw = 290 / n, bw = Math.min(38, gw * .6), mx = Math.max(...items.map(i => i.v), 1), base = 165, dx = 8, dy = 6;
       for (let k = 0; k <= 4; k++) s += `<line x1="25" x2="${W - 10}" y1="${base - k * 28}" y2="${base - k * 28}" stroke="#e2e8f0"/>`;
@@ -54,8 +76,8 @@ const RPT = (() => {
     }
     const cx = 100, cy = 100, rx = 78, ry = 44, dep = 16, ir = shape === 'donut' ? .55 : 0;
     let a = -Math.PI / 2; const sl = [];
-    items.filter(i => i.v > 0).forEach(it => { const a1 = a + Math.min(it.v / tot, .9999) * 2 * Math.PI; sl.push({ ...it, a0: a, a1 }); a = a1; });
-    const P = (r1, r2, an, dy) => `${(cx + r1 * Math.cos(an)).toFixed(1)},${(cy + dy + r2 * Math.sin(an)).toFixed(1)}`;
+    items.filter(i => i.v > 0).forEach(it => { const a1 = a + Math.min(it.v / tot, .996) * 2 * Math.PI; sl.push({ ...it, a0: a, a1 }); a = a1; });
+    const P = (r1, r2, an, dy) => `${(cx + r1 * Math.cos(an)).toFixed(2)},${(cy + dy + r2 * Math.sin(an)).toFixed(2)}`;
     const path = (t, dy) => {
       const big = t.a1 - t.a0 > Math.PI ? 1 : 0;
       let d = `M${P(rx * ir, ry * ir, t.a0, dy)} L${P(rx, ry, t.a0, dy)} A${rx},${ry} 0 ${big} 1 ${P(rx, ry, t.a1, dy)} `;
@@ -72,7 +94,7 @@ const RPT = (() => {
     const qa = qStats(quiz, res); let h = '';
     TYPES.forEach(([t, name, shape]) => {
       if (shape === 'ur') { h += urSection(quiz, res); return; }
-      const p = panels(t, qa);
+      const p = panels(t, qa); if (!p.n) return;
       h += `<section class="rp-sec"><h3>${name} — ${p.n} soal${p.at ? `, ${Math.round(p.ok / p.at * 100)}% benar` : ''}</h3><div class="rp-grid">` +
         p.list.map(([ti, it]) => `<div class="rp-card">${chart3D(shape, it, ti)}</div>`).join('') + '</div></section>';
     });
@@ -106,7 +128,7 @@ const RPT = (() => {
       `<table><tr><td width="22%">Judul Kuis</td><td>${esc(quiz.title)}</td><td width="18%">Mata Pelajaran</td><td>${esc(quiz.subject)}</td></tr><tr><td>Kelas</td><td>${esc(quiz.target)}</td><td>KKM</td><td>${kkm}</td></tr>` +
       `<tr><td>Peserta</td><td>${n}</td><td>Jumlah Soal</td><td>${(quiz.questions || []).length}</td></tr><tr><td>Rata-rata</td><td>${avg}</td><td>Tertinggi / Terendah</td><td>${Math.max(...sc)} / ${Math.min(...sc)}</td></tr><tr><td>Tuntas</td><td>${lulus} (${Math.round(lulus / n * 100)}%)</td><td>Remedial</td><td>${n - lulus}</td></tr></table>` +
       chartsHTML(quiz, res) +
-      `<h3 style="margin:14px 0 4px;page-break-before:always">Peringkat Siswa</h3><table><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Benar</th><th>Salah</th><th>Nilai</th><th>Status</th></tr>${sorted.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.class)}</td><td>${r.correct || 0}</td><td>${r.wrong || 0}</td><td><b>${r.score || 0}</b></td><td>${r.score >= kkm ? 'TUNTAS' : 'REMEDIAL'}</td></tr>`).join('')}</table>` +
+      `<h3 style="margin:14px 0 4px;page-break-before:always">Peringkat Siswa</h3><table><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Benar</th><th>Salah</th><th>Nilai</th><th>Status</th></tr>${sorted.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.class)}</td><td>${+(r.correct || 0).toFixed(1)}</td><td>${+(r.wrong || 0).toFixed(1)}</td><td><b>${r.score || 0}</b></td><td>${r.score >= kkm ? 'TUNTAS' : 'REMEDIAL'}</td></tr>`).join('')}</table>` +
       `<h3 style="margin:14px 0 4px">Analisis Butir Soal</h3><table><tr><th>No</th><th>Jenis</th><th>Kesulitan</th><th>Soal</th><th>Benar</th><th>%</th><th>Kualitas</th></tr>${qa.map(x => `<tr><td>${x.i + 1}</td><td>${x.q.type}</td><td>${esc(x.q.difficulty)}</td><td>${esc((x.q.q || '').slice(0, 70))}</td><td>${x.ok}/${x.at}</td><td>${x.rate ?? '-'}</td><td>${x.rate === null ? '-' : qual(x.rate)}</td></tr>`).join('')}</table>` + sigHTML();
     openPrint(h, 'Laporan ' + (quiz.title || ''));
   }
@@ -136,7 +158,7 @@ const RPT = (() => {
     [28, 16, 12, 12, 12, 12].forEach((w, i) => ws.getColumn(i + 1).width = w); sig(ws, 6);
     // 2 Peringkat
     ws = wb.addWorksheet('Peringkat'); title(ws, 'DAFTAR NILAI: ' + (quiz.title || ''), 7);
-    table(ws, ['No', 'Nama', 'Kelas', 'Benar', 'Salah', 'Nilai', 'Status'], [...res].sort((a, b) => (b.score || 0) - (a.score || 0)).map((r, i) => [i + 1, r.name || '', r.class || '', r.correct || 0, r.wrong || 0, r.score || 0, r.score >= kkm ? 'TUNTAS' : 'REMEDIAL']), [6, 30, 10, 10, 10, 10, 14]); sig(ws, 7);
+    table(ws, ['No', 'Nama', 'Kelas', 'Benar', 'Salah', 'Nilai', 'Status'], [...res].sort((a, b) => (b.score || 0) - (a.score || 0)).map((r, i) => [i + 1, r.name || '', r.class || '', +(r.correct || 0).toFixed(1), +(r.wrong || 0).toFixed(1), r.score || 0, r.score >= kkm ? 'TUNTAS' : 'REMEDIAL']), [6, 30, 10, 10, 10, 10, 14]); sig(ws, 7);
     // 3 Analisis soal
     ws = wb.addWorksheet('Analisis Soal'); title(ws, 'ANALISIS BUTIR SOAL', 8);
     table(ws, ['No', 'Jenis', 'Bab', 'Kesulitan', 'Soal', 'Dijawab', 'Benar', '% / Kualitas'], qa.map(x => [x.i + 1, x.q.type, x.q.bab || '', x.q.difficulty, x.q.q, x.at, x.ok, x.rate === null ? '-' : x.rate + '% - ' + qual(x.rate)]), [6, 8, 18, 12, 60, 10, 10, 22]); sig(ws, 8);
@@ -146,20 +168,31 @@ const RPT = (() => {
   }
 
   /* ---------- cetak soal ---------- */
+  const shufS = (arr, seed) => { const a = [...arr]; let s = seed || 7; for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   async function printQuiz(code) {
     try {
-      const d = (await db.collection('quizzes').doc(code).get()).data(), c = cfg(), qs = d.questions || [];
-      const key = confirm('Sertakan halaman KUNCI JAWABAN untuk guru?');
-      const by = t => qs.filter(q => q.type === t);
-      const L = ['A', 'B', 'C', 'D'];
-      let h = `${kop(esc(d.title) + ' — ' + esc(d.subject) + ' — ' + esc(d.target))}` +
-        `<table style="margin-bottom:10px"><tr><td width="50%">Nama : ..........................................</td><td>Kelas : ....................</td></tr><tr><td colspan="2">Hari/Tanggal : .................................. &nbsp; Waktu: ${d.duration || 60} menit</td></tr></table>`;
-      const pg = by('PG'), bs = by('BS'), an = by('AN'), ur = by('UR');
-      if (pg.length) h += `<h4 style="margin:10px 0 4px">A. PILIHAN GANDA <small>(Pilih satu jawaban yang paling tepat)</small></h4>` + pg.map((q, i) => `<div style="margin:6px 0;break-inside:avoid"><div>${i + 1}. ${esc(q.q)}</div>${(q.options || []).map((o, k) => `<div style="margin-left:22px">${L[k]}. ${esc(o)}</div>`).join('')}</div>`).join('');
-      if (bs.length) h += `<h4 style="margin:12px 0 4px">B. BENAR / SALAH <small>(Lingkari B jika benar, S jika salah)</small></h4>` + bs.map((q, i) => `<div style="margin:6px 0;break-inside:avoid;display:flex;gap:8px"><div style="flex:1">${i + 1}. ${esc(q.q)}</div><div style="white-space:nowrap">B &nbsp;&nbsp; S</div></div>`).join('');
-      if (an.length) h += `<h4 style="margin:12px 0 4px">C. ISIAN SINGKAT <small>(Susun/isi jawaban yang tepat)</small></h4>` + an.map((q, i) => `<div style="margin:8px 0;break-inside:avoid"><div>${i + 1}. ${esc(q.q)}</div><div style="margin-left:22px;margin-top:6px">Jawab: ..........................................................</div></div>`).join('');
-      if (ur.length) h += `<h4 style="margin:12px 0 4px">D. URAIAN <small>(Jawablah dengan jelas dan lengkap)</small></h4>` + ur.map((q, i) => `<div style="margin:8px 0;break-inside:avoid"><div>${i + 1}. ${esc(q.q)} <small>[Skor maks ${d.urMax || 10}]</small></div>${'<div style="border-bottom:1px dotted #475569;height:22px;margin-left:22px"></div>'.repeat(5)}</div>`).join('');
-      if (key) h += `<div style="page-break-before:always"><h3>KUNCI JAWABAN — ${esc(d.title)}</h3>` + [['A. PG', pg, q => L[q.answer]], ['B. Benar/Salah', bs, q => q.answer === 0 ? 'BENAR' : 'SALAH'], ['C. Isian Singkat', an, q => q.answer], ['D. Uraian (pedoman penskoran)', ur, q => q.answer]].map(([n, a, f]) => a.length ? `<p><b>${n}</b></p><p>${a.map((q, i) => `${i + 1}. ${esc(f(q))}`).join(' &nbsp;|&nbsp; ')}</p>` : '').join('') + '</div>';
+      const d = (await db.collection('quizzes').doc(code).get()).data(), c = cfg(), qs = d.questions || [], L = 'ABCDEFGHIJKLMNOP';
+      const key = confirm('Sertakan halaman KUNCI JAWABAN untuk guru?'), by = t => qs.filter(q => q.type === t), mx = d.urMax || 10;
+      const CSSP = `<style>.idt{width:100%;border:1.5px solid #111;border-collapse:collapse;margin:0 0 8px}.idt td{border:none;padding:4px 8px;font-size:12px}.idt .v{border-bottom:1px dotted #333}.idt .nl{width:92px;border-left:1.5px solid #111;text-align:center;vertical-align:top;font-weight:700;font-size:12px}.pet{font-size:11px;border:1px solid #94a3b8;border-radius:4px;padding:5px 8px;margin-bottom:6px;background:#f8fafc}.sec{background:#e5e7eb;border-left:6px solid #166534;padding:5px 10px;margin:14px 0 6px;font-size:12.5px;break-after:avoid}.sec span{font-weight:400;font-size:11px;margin-left:6px}.q{margin:7px 0;break-inside:avoid;line-height:1.45}.q .n{display:inline-block;min-width:22px;font-weight:700}.og{display:grid;gap:2px 18px;margin:3px 0 0 24px}.bx{display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;border:1.2px solid #111;border-radius:50%;font-weight:700;margin-left:6px;font-size:11px}.ln{border-bottom:1px dotted #475569;height:23px;margin-left:24px}.mj{display:grid;grid-template-columns:1.2fr 1fr;gap:3px 30px;margin:4px 0 0 24px}.bl{display:inline-block;min-width:46px;border-bottom:1px solid #111;text-align:center}.sk{float:right;font-size:10px;border:1px solid #111;padding:1px 6px}</style>`;
+      let h = CSSP + kop(`<b style="font-size:14px">LEMBAR SOAL — ${esc(d.title).toUpperCase()}</b><br>${esc(d.subject || '')}${d.target ? ' • Kelas ' + esc(d.target) : ''}`) +
+        `<table class="idt"><tr><td width="15%">Nama</td><td class="v" width="38%"></td><td width="13%">Kelas</td><td class="v"></td><td class="nl" rowspan="3">NILAI</td></tr><tr><td>Hari / Tanggal</td><td class="v"></td><td>No. Absen</td><td class="v"></td></tr><tr><td>Waktu</td><td>${d.duration || 60} menit</td><td>Jumlah soal</td><td>${qs.length} butir</td></tr></table>` +
+        `<div class="pet"><b>Petunjuk:</b> Berdoalah sebelum mengerjakan. Tulis nama dan kelas pada kolom yang tersedia. Kerjakan soal yang mudah terlebih dahulu.</div>`;
+      const og = (q, sym) => { const short = q.options.every(o => String(o).length <= 22); return `<div class="og" style="grid-template-columns:${short ? '1fr 1fr' : '1fr'}">${q.options.map((o, k) => `<div>${sym}${L[k]}. ${esc(o)}</div>`).join('')}</div>`; };
+      const sections = [
+        ['PG', 'PILIHAN GANDA', 'Pilih satu jawaban yang paling tepat dengan memberi tanda silang (X).', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${og(q, '')}</div>`],
+        ['PM', 'PILIHAN GANDA MAJEMUK', 'Centang semua jawaban yang benar (jawaban benar lebih dari satu).', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}${og(q, '☐ ')}</div>`],
+        ['BS', 'BENAR / SALAH', 'Lingkari B jika pernyataan benar atau S jika salah.', (q, i) => `<div class="q" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><span class="n">${i + 1}.</span>${esc(q.q)}</div><div style="white-space:nowrap"><span class="bx">B</span><span class="bx">S</span></div></div>`],
+        ['MJ', 'MENJODOHKAN', 'Tuliskan huruf pasangan yang tepat pada kurung di depan nomor.', (q, i) => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}<div class="mj"><div>${(q.pairs || []).map((p, k) => `<div style="margin:3px 0"><span class="bl"></span> ${k + 1}. ${esc(p.l)}</div>`).join('')}</div><div>${rs.map((r, k) => `<div style="margin:3px 0">${L[k]}. ${esc(r)}</div>`).join('')}</div></div></div>`; }],
+        ['AN', 'ISIAN SINGKAT', 'Tulis jawaban yang tepat pada tempat yang disediakan.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}<div class="ln" style="margin-top:8px"></div></div>`],
+        ['UR', 'URAIAN', 'Jawablah dengan jelas dan lengkap.', (q, i) => `<div class="q"><span class="n">${i + 1}.</span>${esc(q.q)}<span class="sk">Skor maks ${mx}</span>${'<div class="ln"></div>'.repeat(5)}</div>`]
+      ];
+      let letter = 0; const used = [];
+      sections.forEach(([t, name, hint, f]) => { const l = by(t); if (!l.length) return; used.push([t, name, l, String.fromCharCode(65 + letter)]); h += `<div class="sec"><b>${String.fromCharCode(65 + letter++)}. ${name}</b><span>${hint}</span></div>` + l.map(f).join(''); });
+      h += '<div style="text-align:center;margin-top:18px;font-size:12px;font-weight:700;break-inside:avoid">— Selamat Mengerjakan —</div>';
+      if (key) h += `<div style="page-break-before:always">${kop('<b>KUNCI JAWABAN — ' + esc(d.title).toUpperCase() + '</b>')}` + used.map(([t, name, l, ltr]) => {
+        const f = (q, i) => t === 'PG' ? L[q.answer] : t === 'PM' ? (q.answer || []).map(k => L[k]).join(', ') : t === 'BS' ? (q.answer === 0 ? 'BENAR' : 'SALAH') : t === 'MJ' ? (() => { const rs = shufS((q.pairs || []).map(p => p.r), i + 5); return (q.pairs || []).map((p, k) => `${k + 1}→${L[rs.indexOf(p.r)]}`).join(' ') })() : esc(q.answer);
+        return `<p style="margin:10px 0 3px"><b>${ltr}. ${name}</b></p>` + (t === 'UR' ? l.map((q, i) => `<p style="margin:3px 0"><b>${i + 1}.</b> ${f(q, i)}</p>`).join('') : `<p style="line-height:1.8">${l.map((q, i) => `<b>${i + 1}.</b> ${f(q, i)}`).join(' &nbsp;|&nbsp; ')}</p>`);
+      }).join('') + '</div>';
       openPrint(h, 'Soal ' + (d.title || ''));
     } catch (e) { toast('Gagal memuat soal: ' + e.message, 'error'); }
   }
@@ -219,46 +252,25 @@ const RPT = (() => {
     return { idx, mx, sc, avg };
   };
   const svgHead = t => `<svg viewBox="0 0 330 210" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Arial,sans-serif"><text x="165" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">${esc(t)}</text>`;
-  function radar(lb, v, title) {
-    const n = Math.max(lb.length, 3), cx = 165, cy = 118, R = 66, pt = (k, r, dy = 0) => { const a = -Math.PI / 2 + 2 * Math.PI * k / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a) + dy]; };
-    const pts = (f, dy = 0) => [...Array(n)].map((_, k) => pt(k, f(k), dy).map(x => x.toFixed(1)).join(',')).join(' ');
-    let s = svgHead(title);
-    [.25, .5, .75, 1].forEach(f => s += `<polygon points="${pts(() => R * f)}" fill="none" stroke="#cbd5e1"/>`);
-    for (let k = 0; k < n; k++) { const [x, y] = pt(k, R), [lx, ly] = pt(k, R + 16); s += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0"/><text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" font-size="8" fill="#334155">${lb[k] ? lb[k] + ' ' + Math.round(v[k]) + '%' : ''}</text>`; }
-    return s + `<polygon points="${pts(k => R * (v[k] || 0) / 100, 8)}" fill="#4c1d95" fill-opacity=".45"/><polygon points="${pts(k => R * (v[k] || 0) / 100)}" fill="#8b5cf6" fill-opacity=".7" stroke="#6d28d9" stroke-width="2"/></svg>`;
-  }
-  function area(cnt, title) {
-    const n = cnt.length, mx = Math.max(...cnt, 1), x = k => 35 + k * (270 / Math.max(n - 1, 1)), y = v => 165 - v / mx * 110;
-    const line = cnt.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-    let s = svgHead(title) + `<line x1="30" x2="310" y1="165" y2="165" stroke="#94a3b8"/>`;
-    s += `<polygon points="${x(0) + 6},${171} ${cnt.map((v, k) => `${(x(k) + 6).toFixed(1)},${(y(v) + 6).toFixed(1)}`).join(' ')} ${x(n - 1) + 6},171" fill="#0e7490" fill-opacity=".4"/>`;
-    s += `<polygon points="${x(0)},165 ${line} ${x(n - 1)},165" fill="#06b6d4" fill-opacity=".6"/><polyline points="${line}" fill="none" stroke="#0e7490" stroke-width="2.5"/>`;
-    cnt.forEach((v, k) => s += `<circle cx="${x(k).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="#0e7490"/><text x="${x(k).toFixed(1)}" y="180" text-anchor="middle" font-size="8" fill="#475569">${k}</text>${v ? `<text x="${x(k).toFixed(1)}" y="${(y(v) - 6).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700">${v}</text>` : ''}`);
-    return s + `<text x="170" y="198" text-anchor="middle" font-size="8" fill="#64748b">Skor yang diperoleh (jumlah jawaban)</text></svg>`;
-  }
-  function gauge(p, title) {
-    const cx = 165, cy = 150, R = 80, pa = q => Math.PI + Math.PI * q / 100, pt = (q, r) => `${(cx + r * Math.cos(pa(q))).toFixed(1)},${(cy + r * Math.sin(pa(q))).toFixed(1)}`;
-    const arc = (a, b, c) => `<path d="M${pt(a, R)} A${R},${R} 0 0 1 ${pt(b, R)}" fill="none" stroke="${c}" stroke-width="22"/>`;
-    const nd = pt(p, R - 14).split(',');
-    return svgHead(title) + arc(0, 60, '#ef4444') + arc(60, 80, '#f59e0b') + arc(80, 100, '#16a34a') + `<line x1="${cx + 3}" y1="${cy + 3}" x2="${+nd[0] + 3}" y2="${+nd[1] + 3}" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${nd[0]}" y2="${nd[1]}" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="8" fill="#1e293b"/><text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="22" font-weight="800" fill="#1e293b">${Math.round(p)}%</text><text x="${cx}" y="${cy + 44}" text-anchor="middle" font-size="9" fill="#64748b">${p >= 80 ? 'Sangat Baik' : p >= 60 ? 'Cukup' : 'Perlu Remedial'}</text></svg>`;
-  }
-  function scatter(pts, title) {
-    const X = v => 40 + v * 2.6, Y = v => 165 - v * 1.2;
-    let s = svgHead(title);
-    [0, 25, 50, 75, 100].forEach(v => s += `<line x1="40" x2="300" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="34" y="${Y(v) + 3}" text-anchor="end" font-size="8" fill="#64748b">${v}</text><text x="${X(v)}" y="178" text-anchor="middle" font-size="8" fill="#64748b">${v}</text>`);
-    s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(100)}" y2="${Y(100)}" stroke="#94a3b8" stroke-dasharray="4"/>`;
-    pts.forEach(([a, b]) => s += `<ellipse cx="${X(a) + 2}" cy="${Y(b) + 4}" rx="5" ry="2.5" fill="#000" fill-opacity=".2"/><circle cx="${X(a)}" cy="${Y(b)}" r="5" fill="#f97316" stroke="#9a3412"/>`);
-    return s + `<text x="170" y="194" text-anchor="middle" font-size="8" fill="#64748b">Nilai Objektif (PG/BS/Anagram) %</text><text x="10" y="100" font-size="8" fill="#64748b" transform="rotate(-90 10 100)" text-anchor="middle">Nilai Uraian %</text></svg>`;
+  function area(lb, v, title, unit) {
+    const n = v.length, mx = Math.max(...v, 1), x = k => 42 + k * (250 / Math.max(n - 1, 1)), y = t => 160 - t / mx * 100, line = v.map((t, k) => `${x(k).toFixed(1)},${y(t).toFixed(1)}`).join(' ');
+    let s = svgHead(title) + '<line x1="34" x2="310" y1="160" y2="160" stroke="#94a3b8"/>';
+    s += `<polygon points="${x(0) + 7},167 ${v.map((t, k) => `${(x(k) + 7).toFixed(1)},${(y(t) + 7).toFixed(1)}`).join(' ')} ${x(n - 1) + 7},167" fill="#0e7490" fill-opacity=".4"/>`;
+    s += `<polygon points="${x(0)},160 ${line} ${x(n - 1)},160" fill="#06b6d4" fill-opacity=".6"/><polyline points="${line}" fill="none" stroke="#0e7490" stroke-width="2.5"/>`;
+    v.forEach((t, k) => { s += `<circle cx="${x(k).toFixed(1)}" cy="${y(t).toFixed(1)}" r="3" fill="#0e7490"/><text x="${x(k).toFixed(1)}" y="177" text-anchor="middle" font-size="8" fill="#475569">${esc(String(lb[k]).slice(0, 7))}</text><text x="${x(k).toFixed(1)}" y="${(y(t) - 6).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700">${Math.round(t)}${unit || ''}</text>`; });
+    return s + '</svg>';
   }
   function urSection(quiz, res) {
     const { idx, mx, sc, avg } = urInfo(quiz, res); if (!idx.length) return '';
     if (!sc.length) return `<section class="rp-sec"><h3>Uraian — ${idx.length} soal</h3><div class="rp-card" style="font-size:12px;color:#64748b">Belum dinilai. Gunakan tab "Penilaian Uraian".</div></section>`;
+    const pct = r => idx.reduce((a, i) => a + (r.urScores[i] || 0), 0) / idx.length / mx * 100, all = Math.round(avg.reduce((a, b) => a + b, 0) / avg.length);
     const cnt = Array(mx + 1).fill(0); sc.forEach(r => idx.forEach(i => { if (r.urScores[i] !== undefined) cnt[Math.min(mx, Math.round(r.urScores[i]))]++; }));
-    const all = Math.round(avg.reduce((a, b) => a + b, 0) / avg.length);
-    const pts = sc.map(r => [r.total ? r.correct / r.total * 100 : 0, idx.reduce((a, i) => a + (r.urScores[i] || 0), 0) / idx.length / mx * 100]);
+    const bin = [0, 0, 0, 0, 0]; sc.forEach(r => { bin[Math.min(4, Math.floor(pct(r) / 20))]++; });
+    const kl = {}; sc.forEach(r => { const k = r.class || '-'; (kl[k] = kl[k] || []).push(pct(r)); }); const ks = Object.keys(kl).slice(0, 8);
     return `<section class="rp-sec"><h3>Uraian — ${idx.length} soal, rata-rata ${all}%</h3><div class="rp-grid">` + [
-      radar(idx.map(i => 'No.' + (i + 1)), avg, 'Radar: Rata-rata Skor per Soal'), area(cnt, 'Kurva Area: Sebaran Skor'),
-      gauge(all, 'Gauge: Penguasaan Uraian'), scatter(pts, 'Sebar: Objektif vs Uraian')].map(x => `<div class="rp-card">${x}</div>`).join('') + '</div></section>';
+      area(idx.map(i => 'No.' + (i + 1)), avg, 'Rata-rata Skor per Soal (%)', '%'), area(cnt.map((_, k) => k), cnt, 'Sebaran Skor Jawaban'),
+      area(['0-20', '21-40', '41-60', '61-80', '81-100'], bin, 'Sebaran Nilai Uraian Siswa (%)'), area(ks, ks.map(k => kl[k].reduce((a, b) => a + b, 0) / kl[k].length), 'Rata-rata Uraian per Kelas (%)', '%')
+    ].map(x => `<div class="rp-card">${x}</div>`).join('') + '</div></section>';
   }
   /* penilaian manual */
   let U = { code: '', quiz: null, rows: [] };
@@ -312,17 +324,87 @@ const RPT = (() => {
         await b.commit(); renderUR(); toast(`${n} siswa dinilai & tersimpan!`, 'success');
       } catch (e) { toast('Gagal: ' + e.message, 'error'); }
     };
-    /* sisi siswa: kolom jawaban uraian */
-    const rq = window.renderQz; window.renderQz = function () {
-      rq(); const q = AQ[CI]; if (!q || q.type !== 'UR') return;
-      $('bt').textContent = 'UR'; $('bt').className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300';
-      const ta = document.createElement('textarea'); ta.rows = 7; ta.placeholder = 'Tulis jawaban Anda di sini...'; ta.className = 'w-full p-3 rounded-xl border-2 border-slate-200 text-sm focus:border-brand-700 outline-none'; ta.value = UA[CI] || '';
-      ta.oninput = () => { UA[CI] = ta.value; renderGr(); }; $('qo').appendChild(ta);
-    };
-    /* generator prompt soal: tambah jumlah UR */
-    const an = $('ai-an'); if (an) { const g = an.parentElement.parentElement; g.classList.replace('grid-cols-3', 'grid-cols-4'); const d = an.parentElement.cloneNode(true); d.querySelector('label').textContent = 'Soal UR'; const i = d.querySelector('input'); i.id = 'ai-ur'; i.value = 0; g.appendChild(d); }
-    const gp = window.genPrompt; window.genPrompt = function () { gp(); const o = $('prompt-out'), n = parseInt(($('ai-ur') || {}).value) || 0; if (n && o && o.value) o.value += `\n\nTAMBAHAN: buat juga ${n} soal URAIAN dengan kolom type = UR. Format baris: bab\\UR\\kesulitan\\pertanyaan\\\\\\\\\\kunci jawaban/pedoman penskoran (poin-poin jawaban yang diharapkan)\\pembahasan. Kolom option_a sampai option_d dikosongkan (tetap sisakan pemisah backslash).`; };
   }
-  return { renderCharts, setupUI, setupUR, decorateList, joinRoster, roster };
+  /* ---------- jenis soal baru: PM, MJ, PG 3-6 opsi ---------- */
+  function setupTypes() {
+    const L = 'ABCDEF', FS = ['a', 'b', 'c', 'd', 'e', 'f'], st = $('st'), spg = $('spg'), sap = $('sap');
+    st.insertAdjacentHTML('beforeend', '<option value="PM">PM (PG Majemuk)</option><option value="MJ">MJ (Menjodohkan)</option>');
+    const rows = spg.children[1], rowD = $('sod').parentElement;
+    ['e', 'f'].forEach(x => { const r = rowD.cloneNode(true); r.querySelector('span').textContent = x.toUpperCase(); const i = r.querySelector('input'); i.id = 'so' + x; i.value = ''; rows.appendChild(r); });
+    spg.insertAdjacentHTML('afterbegin', '<div class="flex items-center gap-2 mb-2"><label class="text-[11px] font-bold text-slate-600">Jumlah opsi</label><select id="son" class="px-2 py-1 rounded-lg border text-sm bg-white">' + [3, 4, 5, 6].map(n => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('') + '</select></div>');
+    sap.insertAdjacentHTML('afterend', '<div id="sapm" class="hidden flex flex-wrap gap-3 text-sm"></div>');
+    $('san').insertAdjacentHTML('afterend', '<div id="smj" class="hidden space-y-1"><label class="block text-[11px] font-bold text-slate-600">Pasangan (satu per baris: kiri = kanan)</label><textarea id="smjt" rows="6" class="w-full px-3 py-2 rounded-lg border text-sm" placeholder="Indonesia = Jakarta&#10;Jepang = Tokyo"></textarea><p class="text-[9px] text-slate-500">Minimal 2 pasangan. Pilihan jawaban siswa diacak otomatis.</p></div>');
+    const curN = () => +$('son').value;
+    const applyN = () => {
+      const n = curN(); FS.forEach((x, k) => $('so' + x).parentElement.classList.toggle('hidden', k >= n));
+      const v = +sap.value || 0; sap.innerHTML = [...Array(n)].map((_, k) => `<option value="${k}">${L[k]}</option>`).join(''); sap.value = v < n ? v : 0;
+      const m = new Set([...$('sapm').querySelectorAll('input:checked')].map(c => +c.value));
+      $('sapm').innerHTML = [...Array(n)].map((_, k) => `<label class="flex items-center gap-1"><input type="checkbox" value="${k}" ${m.has(k) ? 'checked' : ''}>${L[k]}</label>`).join('');
+    };
+    $('son').onchange = applyN;
+    const tg = window.tgST; window.tgST = function () { tg(); const t = st.value, o = t === 'PG' || t === 'PM'; spg.classList.toggle('hidden', !o); sap.classList.toggle('hidden', t !== 'PG'); $('sapm').classList.toggle('hidden', t !== 'PM'); $('smj').classList.toggle('hidden', t !== 'MJ'); if (o) applyN(); };
+    const es = window.editSe; window.editSe = function (i) {
+      es(i); const q = PQ[i];
+      if (q.type === 'PG' || q.type === 'PM') {
+        $('son').value = Math.min(6, Math.max(3, (q.options || []).length)); FS.forEach((x, k) => { $('so' + x).value = (q.options || [])[k] || ''; }); applyN();
+        if (q.type === 'PG') sap.value = q.answer; else $('sapm').querySelectorAll('input').forEach(c => { c.checked = (q.answer || []).includes(+c.value); });
+      }
+      if (q.type === 'MJ') $('smjt').value = (q.pairs || []).map(p => p.l + ' = ' + p.r).join('\n');
+      tgST();
+    };
+    const sv = window.svSe; window.svSe = function () {
+      const i = eIdx, t = st.value, n = curN(); sv(); if (i < 0) return;
+      const q = PQ[i], ops = FS.slice(0, n).map(x => $('so' + x).value.trim()).filter(o => o);
+      if (t === 'PG') { q.options = ops; q.answer = Math.min(parseInt(sap.value) || 0, ops.length - 1); delete q.letters; }
+      else if (t === 'PM') { q.options = ops; q.answer = [...$('sapm').querySelectorAll('input:checked')].map(c => +c.value).filter(k => k < ops.length); delete q.letters; if (!q.answer.length) toast('PG Majemuk: pilih minimal 1 jawaban benar!', 'warn'); }
+      else if (t === 'MJ') { q.pairs = $('smjt').value.split('\n').map(x => x.split('=')).filter(x => x.length >= 2 && x[0].trim() && x.slice(1).join('=').trim()).map(x => ({ l: x[0].trim(), r: x.slice(1).join('=').trim() })); q.options = []; q.answer = ''; delete q.letters; if (q.pairs.length < 2) toast('Menjodohkan: minimal 2 pasangan!', 'warn'); }
+      renderS3();
+    };
+    /* sisi siswa */
+    const rq = window.renderQz; window.renderQz = function () {
+      rq(); const q = AQ[CI]; if (!q) return;
+      const badge = (t, c) => { $('bt').textContent = t; $('bt').className = 'px-2.5 py-1 rounded-full text-[10px] font-bold border ' + c; };
+      if (q.type === 'UR') {
+        badge('UR', 'bg-amber-100 text-amber-800 border-amber-300');
+        const ta = document.createElement('textarea'); ta.rows = 7; ta.placeholder = 'Tulis jawaban Anda di sini...'; ta.className = 'w-full p-3 rounded-xl border-2 border-slate-200 text-sm focus:border-brand-700 outline-none'; ta.value = UA[CI] || '';
+        ta.oninput = () => { UA[CI] = ta.value; renderGr(); }; $('qo').appendChild(ta);
+      } else if (q.type === 'PM') {
+        badge('PM', 'bg-teal-100 text-teal-800 border-teal-300'); $('qo').insertAdjacentHTML('beforeend', '<p class="text-[11px] font-bold text-teal-700 mb-1">Pilih semua jawaban yang benar</p>');
+        const cur = UA[CI] || [];
+        q.options.forEach((o, k) => {
+          const on = cur.includes(k), b = document.createElement('button'); b.type = 'button';
+          b.className = `w-full text-left p-3 rounded-xl border-2 transition-all flex items-center gap-2.5 ${on ? 'border-brand-700 bg-brand-50 text-brand-900 font-bold' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}`;
+          b.innerHTML = `<span class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 ${on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'}">${on ? '✓' : L[k]}</span><span class="text-sm">${o}</span>`;
+          b.onclick = () => { const a = new Set(UA[CI] || []); a.has(k) ? a.delete(k) : a.add(k); if (a.size) UA[CI] = [...a].sort((x, y) => x - y); else delete UA[CI]; renderQz(); renderGr(); }; $('qo').appendChild(b);
+        });
+      } else if (q.type === 'MJ') {
+        badge('MJ', 'bg-pink-100 text-pink-800 border-pink-300'); $('qo').insertAdjacentHTML('beforeend', '<p class="text-[11px] font-bold text-pink-700 mb-1">Jodohkan setiap pernyataan dengan pasangan yang tepat</p>');
+        const cur = UA[CI] || [];
+        q.pairs.forEach((p, k) => {
+          const d = document.createElement('div'); d.className = 'flex items-center gap-2 p-2 rounded-xl border bg-white';
+          d.innerHTML = `<span class="flex-1 text-sm font-semibold text-slate-700">${k + 1}. ${p.l}</span><select class="w-44 px-2 py-2 rounded-lg border text-sm bg-white"><option value="">— pilih —</option>${q.rOpts.map(r => `<option value="${esc(r)}" ${cur[k] === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`;
+          d.querySelector('select').onchange = e => { const a = [...(UA[CI] || q.pairs.map(() => ''))]; a[k] = e.target.value; if (a.some(x => x)) UA[CI] = a; else delete UA[CI]; renderGr(); }; $('qo').appendChild(d);
+        });
+      }
+    };
+    /* generator prompt */
+    const an = $('ai-an');
+    if (an) {
+      const g = an.parentElement.parentElement; g.classList.replace('grid-cols-3', 'grid-cols-4');
+      const mk = (id, lb, v, mn, mx) => { const d = an.parentElement.cloneNode(true); d.querySelector('label').textContent = lb; const i = d.querySelector('input'); i.id = id; i.value = v; i.min = mn; i.max = mx; return d; };
+      g.appendChild(mk('ai-ur', 'Soal UR', 0, 0, 200));
+      const g2 = g.cloneNode(false); g2.className = g.className + ' mt-2';
+      [mk('ai-pm', 'Soal PM', 0, 0, 200), mk('ai-mj', 'Soal MJ', 0, 0, 200), mk('ai-npg', 'Opsi PG (3-6)', 4, 3, 6), mk('ai-npm', 'Opsi PM (3-6)', 5, 3, 6)].forEach(d => g2.appendChild(d)); g.after(g2);
+    }
+    const gp = window.genPrompt; window.genPrompt = function () {
+      gp(); const o = $('prompt-out'); if (!o || !o.value) return;
+      const g = id => parseInt(($(id) || {}).value) || 0, npg = Math.min(6, Math.max(3, g('ai-npg') || 4)), npm = Math.min(6, Math.max(3, g('ai-npm') || 5)), ur = g('ai-ur'), pm = g('ai-pm'), mj = g('ai-mj');
+      o.value += `\n\n===== PERUBAHAN FORMAT (UTAMAKAN BAGIAN INI) =====\nGunakan header BARU (12 kolom, pemisah backslash):\nbab\\type\\difficulty\\question\\option_a\\option_b\\option_c\\option_d\\option_e\\option_f\\answer\\discussion\n- PG: isi tepat ${npg} opsi (option_a sampai option_${'abcdef'[npg - 1]}), sisanya kosong; answer = nomor opsi benar (0 = A, 1 = B, dst).\n` +
+        (pm ? `- Buat ${pm} soal type PM (PG Majemuk): isi tepat ${npm} opsi, jawaban benar LEBIH DARI SATU; answer = huruf benar dipisah koma, contoh A,C.\n` : '') +
+        (mj ? `- Buat ${mj} soal type MJ (Menjodohkan): question = instruksi singkat; option_a = pasangan "kiri=kanan" dipisah tanda |, contoh Jakarta=Indonesia|Tokyo=Jepang|Seoul=Korea Selatan (5 sampai 8 pasangan); option_b sampai option_f dan answer dikosongkan.\n` : '') +
+        (ur ? `- Buat ${ur} soal type UR (Uraian): option_a sampai option_f dikosongkan (tetap sisakan pemisah backslash); answer = kunci/pedoman penskoran.\n` : '') + `- Semua baris wajib memiliki 12 kolom.`;
+    };
+  }
+  return { renderCharts, setupUI, setupUR, setupTypes, decorateList, joinRoster, roster };
 })();
-document.addEventListener('DOMContentLoaded', () => { RPT.setupUI(); RPT.setupUR(); });
+document.addEventListener('DOMContentLoaded', () => { RPT.setupUI(); RPT.setupUR(); RPT.setupTypes(); });
